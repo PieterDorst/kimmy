@@ -25,6 +25,12 @@ h1,h2,.clock{font-family:Outfit,Inter,sans-serif}
 .stagewrap{position:sticky;top:20px}
 #stage{position:relative;height:min(calc(100vh - 40px),900px);aspect-ratio:9/16;background:#fff;border-radius:14px;overflow:hidden;
   box-shadow:0 1px 0 var(--line),0 18px 40px -20px rgba(20,10,60,.35)}
+#stage{container-type:size}
+.screen{position:absolute;inset:0}
+/* the desk preview shows the screen as it is turned: a landscape screen with Kimmy turned inside */
+html:not(.stagemode) #stage.land{aspect-ratio:16/9;height:auto;width:min(620px,46vw)}
+html:not(.stagemode) #stage.land .screen{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(var(--prot))}
+html:not(.stagemode) #stage.flip .screen{transform:rotate(180deg)}
 #stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;opacity:0}
 #stage video.on{opacity:1}
 #stage .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -106,9 +112,11 @@ html.stagemode #stageMsg{display:block}
 <div class="app">
   <div class="stagewrap">
     <div id="stage" aria-label="Holobox stage">
+      <div class="screen">
       <img class="poster" src="poster.jpg" alt="Kimmy standing, looking at her phone">
       <video id="va" muted playsinline preload="auto"></video>
       <video id="vb" muted playsinline preload="auto"></video>
+      </div>
       <div class="hud"><span class="pill" id="hudRes">Full-res</span><span class="pill" id="hudNow">Ready</span></div>
       <div class="cover"><b>Kimmy is playing on the stage</b><span id="coverInfo">This window is now the remote.</span></div>
       <div id="stageMsg"></div>
@@ -388,14 +396,19 @@ if(bc)bc.onmessage=e=>onMsg(e.data);
 addEventListener('message',e=>{if(e.data&&e.data.kimmyflow&&(ORIGIN==='*'||e.origin===location.origin))onMsg(e.data.kimmyflow)});
 function sendState(){if(STAGE)send({t:'state',...snap()})}
 const rotName=r=>({'-90':'90° left','90':'90° right','180':'180°'})[r]||'upright';
-function markRot(r){document.querySelectorAll('[data-rot]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rot===r)))}
+function markRot(r){document.querySelectorAll('[data-rot]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rot===r)));
+  if(!STAGE){const st=$('stage');st.classList.toggle('land',Math.abs(r)===90);st.classList.toggle('flip',r===180);st.style.setProperty('--prot',r+'deg')}}
+/* a stage pop-up takes the shape of the turned screen: landscape at 90°, portrait upright */
+function fitWindow(){if(!window.opener||document.fullscreenElement)return;const land=Math.abs(rot)===90;
+  if(land===(innerWidth>innerHeight))return;
+  try{resizeTo(Math.min(outerHeight,screen.availWidth),Math.min(outerWidth,screen.availHeight))}catch(e){}}
 function stageLink(){return location.href.split('#')[0]+'#'+RH[rot]+(room?'-'+room:'')}
 function setRot(r){rot=r;try{localStorage.setItem('kimmyflow-rot',String(r))}catch(e){}markRot(r);
-  if(STAGE){document.documentElement.dataset.rot=r;document.documentElement.style.setProperty('--rot',r+'deg');try{history.replaceState(null,'','#'+RH[r]+(room?'-'+room:''))}catch(e){}sendState()}
+  if(STAGE){document.documentElement.dataset.rot=r;document.documentElement.style.setProperty('--rot',r+'deg');try{history.replaceState(null,'','#'+RH[r]+(room?'-'+room:''))}catch(e){}fitWindow();sendState()}
   else{$('stageUrl').textContent=stageLink();if(remoteOn())send({t:'rot',r})}}
 document.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{setRot(+b.dataset.rot);if(!remoteOn())toast('Stage picture: '+rotName(rot))});
 $('openStage').onclick=async()=>{
-  stageWin=window.open(stageLink(),'kimmy-stage','popup,width=480,height=854');
+  stageWin=window.open(stageLink(),'kimmy-stage',Math.abs(rot)===90?'popup,width=854,height=480':'popup,width=480,height=854');
   if(!stageWin){toast('The browser blocked the new window: allow pop-ups, or open the address below');return}
   try{const p=await navigator.permissions.query({name:'window-management'});   // Chrome can put it on the other screen itself
     if(p.state==='granted'){const sd=await getScreenDetails(),o=sd.screens.find(s=>s!==sd.currentScreen);
