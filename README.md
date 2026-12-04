@@ -17,7 +17,14 @@ This is prototype **P0**: a web page where you talk to a 3D character. She answe
 
 The avatar is `public/kimmy.glb`, built from Pieter's Tripo model by `scripts/rig/build.py`: it adds a Mixamo-style skeleton (axes copied from TalkingHead's `avatars/brunette-t.glb`), skin weights, a lip cut with a mouth interior, and procedural ARKit + Oculus viseme blendshapes. Her eyes are painted, so blinks squash the eye and gaze doesn't move the pupils. Rebuild with `python3 scripts/rig/build.py <tripo.glb> public/kimmy.glb kimmy3` (needs numpy and Pillow, put TalkingHead's `brunette-t.glb` next to the script). The last argument picks the measured joint and face profile: `kimmy3` (current model, `models/Kimmy3.glb`: Tripo Ultra quad mesh with 4K PBR and normal maps; hair is told apart from the jacket by texture colour), `kimmy2` (earlier T-pose model) or `kimmy1` (first A-pose model). Tripo's own rig in Kimmy2.glb is not used: its bones have no rest pose and every vertex is weighted to the root. Load another avatar with `?avatar=<url-to-glb>` or `VITE_AVATAR_URL`.
 
-## Setup
+## Holobox: Kimmy Flow (`public/holobox/`)
+
+A separate, static player for the Holoconnects Holobox test (set 1: Kimmy minds her own business). It plays 16 pre-rendered 1080×1920 clips in a random, seamless running order: every clip starts and ends on one of four fixed poses, so any join is invisible. It needs no build step and no API key; Vite copies it as-is, so it is served at `/holobox/`.
+
+- `/holobox/` is the control desk: running order, steering, pattern check and playlist export. **Open stage window** puts Kimmy alone in a second window (drag it to the second screen, double-click for fullscreen); the desk then becomes its remote.
+- `/holobox/#stage-left` opens the stage directly, with no remote. It starts on its own, muted, with the picture turned 90° counter-clockwise. Also available: `#stage` (upright), `#stage-right`, `#stage-flip`. In the stage window, R cycles the rotation and F toggles fullscreen.
+- The stage loads all clips into memory first (about 60 MB), so the network can't stall playback.
+
 
 ```bash
 npm install

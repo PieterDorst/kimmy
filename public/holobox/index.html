@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kimmy Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a calm playout desk: the operator steers, Kimmy just lives her life
+   IDEA   a TV playout rundown: a lit white stage beside a running order of what she does next
+   PICTURE the 9:16 white Holobox stage itself, playing, with the rundown strip as its timeline
+   COLOUR  ink desk, pure white stage, Kimmy's lilac (her phone case) as the one accent; homes coded lilac / sky / amber / grey
+   TYPE    Outfit for names and the clock, Inter for everything else
+   LAYOUT  stage left at full height, rundown + steering right; stacks under 900px */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eeedf2,#121117);--desk:light-dark(#ffffff,#1b1a22);--ink:light-dark(#18171f,#efeef5);
+  --mute:light-dark(#66647a,#9d9bb0);--line:light-dark(#dddbe6,#2c2a37);
+  --lil:#a98bff;--lilink:light-dark(#5b3fd0,#c9b8ff);--sky:#5bb8f5;--amb:#f2b53c;--gry:#9a98a8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.clock{font-family:Outfit,Inter,sans-serif}
+.app{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;padding:20px max(2vw,14px);max-width:1400px;margin:auto;align-items:start}
+.stagewrap{position:sticky;top:20px}
+#stage{position:relative;height:min(calc(100vh - 40px),900px);aspect-ratio:9/16;background:#fff;border-radius:14px;overflow:hidden;
+  box-shadow:0 1px 0 var(--line),0 18px 40px -20px rgba(20,10,60,.35)}
+#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;opacity:0}
+#stage video.on{opacity:1}
+#stage .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#stage:fullscreen{border-radius:0;height:100vh;width:100vw;aspect-ratio:auto;cursor:none}
+.hud{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;align-items:center;font-size:12px;color:#55536a;pointer-events:none}
+#stage:fullscreen .hud{display:none}
+.pill{background:rgba(255,255,255,.85);border:1px solid #e4e2ec;border-radius:99px;padding:2px 9px}
+.side{display:grid;gap:16px}
+.card{background:var(--desk);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
+h1 small{display:block;font:500 14px Inter,sans-serif;color:var(--mute);margin-top:4px}
+h2{margin:0 0 10px;font-size:18px;font-weight:700}
+.clock{font-size:15px;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--desk);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.file:hover{border-color:var(--lil)}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--lil);outline-offset:2px}
+button.main{background:var(--lil);border-color:var(--lil);color:#15102e}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+/* rundown */
+.now{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px;border-radius:12px;background:light-dark(#f4f1ff,#221d36)}
+.now b{font:700 20px Outfit,sans-serif;display:block;line-height:1.15}
+.bar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%;background:var(--lil);width:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.k-idle{background:var(--lil)}.k-corner{background:var(--sky)}.k-floor{background:var(--amb)}.k-away{background:transparent;border:2px solid var(--gry)}
+ol.run{list-style:none;margin:10px 0 0;padding:0;display:grid}
+ol.run li{display:grid;grid-template-columns:60px 14px 1fr auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
+ol.run li:last-child{border:0}
+.t{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;white-space:nowrap}
+.d{color:var(--mute);font-size:13px;white-space:nowrap}
+.grp{font-size:12px;color:var(--mute)}
+.strip{display:flex;height:16px;border-radius:6px;overflow:hidden;margin-top:12px;gap:1px}
+.strip span{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}.legend span{display:inline-flex;gap:6px;align-items:center}
+/* steering */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 22px}
+label.sl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}
+label.sl input{grid-column:1/-1;width:100%;accent-color:var(--lil);height:26px}
+label.sl output{font-weight:600;font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:var(--mute);margin:2px 0 0;grid-column:1/-1}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 18px;margin-top:6px}
+.clip{display:grid;grid-template-columns:auto 1fr 64px 22px;gap:8px;align-items:center;font-size:14px}
+.clip input[type=checkbox]{width:18px;height:18px;accent-color:var(--lil)}
+.clip input[type=range]{accent-color:var(--lil)}
+.clip output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat b{display:block;font:700 26px Outfit,sans-serif;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+details summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+textarea{width:100%;height:120px;font:12px ui-monospace,monospace;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stagewrap{position:static;display:flex;justify-content:center}#stage{height:min(72vh,640px)}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+/* second screen */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:38px;padding:0 12px;font-weight:500}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--lil);color:#15102e;font-weight:600}
+code.url{display:block;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--bg);font-size:12px;word-break:break-all;user-select:all}
+.cover{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:6px;background:rgba(255,255,255,.82);color:#3b3850;font-size:14px;padding:20px}
+.cover b{font:700 20px Outfit,sans-serif;color:#18171f}
+.remote .cover{display:grid}
+#stageMsg{position:absolute;left:0;right:0;bottom:4%;text-align:center;font:500 13px Inter,sans-serif;color:#b9b7c6;display:none}
+/* stage mode: this window is the Holobox picture, nothing else */
+html.stagemode,html.stagemode body{background:#fff;overflow:hidden;height:100%;cursor:none}
+html.stagemode .side,html.stagemode .hud,html.stagemode .cover,html.stagemode #toast{display:none!important}
+html.stagemode .app{display:block;padding:0;max-width:none}
+html.stagemode .stagewrap{position:fixed;inset:0}
+html.stagemode #stage{position:absolute;left:50%;top:50%;border-radius:0;box-shadow:none;
+  height:min(100vh,calc(100vw * 16 / 9));transform:translate(-50%,-50%) rotate(var(--rot,0deg))}
+html.stagemode[data-rot="90"] #stage,html.stagemode[data-rot="-90"] #stage{height:min(100vw,calc(100vh * 16 / 9))}
+html.stagemode #stageMsg{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stagewrap">
+    <div id="stage" aria-label="Holobox stage">
+      <img class="poster" src="poster.jpg" alt="Kimmy standing, looking at her phone">
+      <video id="va" muted playsinline preload="auto"></video>
+      <video id="vb" muted playsinline preload="auto"></video>
+      <div class="hud"><span class="pill" id="hudRes">Full-res</span><span class="pill" id="hudNow">Ready</span></div>
+      <div class="cover"><b>Kimmy is on the stage window</b><span id="coverInfo">This window is now the remote.</span></div>
+      <div id="stageMsg"></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <div class="top">
+        <h1>Kimmy Flow<small>Random, seamless running order for the Holobox</small></h1>
+        <div class="btns">
+          <button class="main" id="play">Play</button>
+          <button id="full">Fullscreen stage</button>
+          <label class="file">Load full-res clips folder<input type="file" id="folder" webkitdirectory multiple accept="video/mp4"></label>
+        </div>
+      </div>
+      <p class="note" id="resNote">Playing the full-res 1080×1920 clips from this site.</p>
+    </div>
+
+    <div class="card">
+      <h2>Second screen</h2>
+      <div class="btns" style="align-items:center">
+        <button class="main" id="openStage">Open stage window</button>
+        <div class="seg" role="group" aria-label="Rotate the stage picture">
+          <button data-rot="0">Upright</button><button data-rot="-90">90° left</button><button data-rot="90">90° right</button><button data-rot="180">180°</button>
+        </div>
+      </div>
+      <p class="note" id="stageNote">Opens Kimmy alone in a new window. Drag it to the second screen and double-click it (or press F) for fullscreen. This window then becomes the remote: rundown, steering and the buttons below drive the stage. The stage keeps playing if you close this window.</p>
+      <p class="note">To open the stage directly, for example in the Holobox browser, use this address:<code class="url" id="stageUrl"></code></p>
+    </div>
+
+    <div class="card">
+      <h2>On air</h2>
+      <div class="now"><span class="dot k-idle" id="nowDot"></span><div><b id="nowName">Not started</b><span class="grp" id="nowGrp">Press Play</span></div><span class="clock" id="nowLeft"></span><div class="bar"><i id="nowBar"></i></div></div>
+      <ol class="run" id="run"></ol>
+      <div class="btns" style="margin-top:10px">
+        <button id="reroll">Re-roll what's next</button>
+        <button data-force="corner">Next: corner</button>
+        <button data-force="floor">Next: floor</button>
+        <button data-force="away">Next: walk out</button>
+        <button data-force="C8">Next: near-miss</button>
+      </div>
+      <div class="strip" id="hist" title="Last 30 minutes"></div>
+      <div class="legend"><span><i class="dot k-idle"></i>Idle at centre</span><span><i class="dot k-corner"></i>Corner</span><span><i class="dot k-floor"></i>Floor</span><span><i class="dot k-away"></i>Away</span><span>Strip: last 30 min</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Steering</h2>
+      <div class="grid2">
+        <label class="sl">Energy<output id="oEnergy"></output><input type="range" id="energy" min="0" max="100"><span class="hint">Calm: long idle stretches. Busy: she wanders off more often.</span></label>
+        <label class="sl">Variety<output id="oNovelty"></output><input type="range" id="novelty" min="0" max="100"><span class="hint">How strongly recently seen clips and pairs are held back.</span></label>
+        <label class="sl">Empty box, shortest<output id="oAwayMin"></output><input type="range" id="awayMin" min="10" max="180" step="5"></label>
+        <label class="sl">Empty box, longest<output id="oAwayMax"></output><input type="range" id="awayMax" min="10" max="240" step="5"></label>
+      </div>
+      <h2 style="margin-top:16px">Moments</h2>
+      <div class="clips" id="clipList"></div>
+      <div class="btns" style="margin-top:12px"><button id="reset">Reset steering</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Pattern check, simulated hour</h2>
+      <div class="stats" id="stats"></div>
+      <p class="note" id="patNote"></p>
+      <div class="btns" style="margin-top:12px"><button id="resim">Simulate another hour</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Export a running order</h2>
+      <p class="note" style="margin-top:0">For a player without this app: a fixed playlist built with the same rules. Save it next to the <code>clips</code> folder (with the three <code>E1_empty</code> files) and open it in VLC. Playlists can show a tiny gap between files; this app plays gapless.</p>
+      <div class="btns" style="margin-top:10px">
+        <label class="sl" style="min-width:200px">Length<output id="oHours"></output><input type="range" id="hours" min="1" max="12"></label>
+        <button id="dlM3u">Download .m3u</button><button id="cpM3u">Copy playlist</button>
+      </div>
+      <details style="margin-top:8px"><summary>Show playlist text</summary><textarea id="m3u" readonly></textarea></details>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- the clip graph ---------- */
+const C = {
+  C1:{f:'C1_phone-idle',n:'Phone idle',s:'H1',e:'H1',fr:202,k:'idle'},
+  C2:{f:'C2_funny-video',n:'Funny video',s:'H1',e:'H1',fr:202,k:'idle'},
+  C3:{f:'C3_hair-reading',n:'Hair while reading',s:'H1',e:'H1',fr:202,k:'idle'},
+  C4:{f:'C4_voice-note',n:'Voice note',s:'H1',e:'H1',fr:250,k:'idle'},
+  C6:{f:'C6_scroll-stop',n:'Reads something sad',s:'H1',e:'H1',fr:202,k:'idle'},
+  C7:{f:'C7_looking-around',n:'Looks around',s:'H1',e:'H1',fr:202,k:'idle'},
+  C8:{f:'C8_near-miss',n:'Almost notices you',s:'H1',e:'H1',fr:202,k:'idle'},
+  C9:{f:'C9_stretch',n:'Stretch and yawn',s:'H1',e:'H1',fr:202,k:'idle'},
+  T1:{f:'T1_to-corner',n:'Walks to the corner',s:'H1',e:'H2',fr:202,k:'corner'},
+  K2:{f:'K2_corner-hair',n:'Corner, hair flip',s:'H2',e:'H2',fr:202,k:'corner'},
+  T2:{f:'T2_from-corner',n:'Back to centre',s:'H2',e:'H1',fr:202,k:'corner'},
+  T3:{f:'T3_sit-down',n:'Sits down',s:'H1',e:'H3',fr:154,k:'floor'},
+  F1:{f:'F1_floor-text',n:'Floor, texting',s:'H3',e:'H3',fr:202,k:'floor'},
+  T4:{f:'T4_stand-up',n:'Stands up',s:'H3',e:'H1',fr:154,k:'floor'},
+  T5:{f:'T5_walk-out',n:'Walks out',s:'H1',e:'H0',fr:154,k:'away'},
+  T6:{f:'T6_walk-in',n:'Walks back in',s:'H0',e:'H1',fr:154,k:'away'},
+};
+const IDLE=['C1','C2','C3','C4','C6','C7','C8','C9'];
+const EXC={corner:{n:'Corner',enter:'T1',loops:['K2'],cnt:[1,2],exit:'T2'},
+           floor:{n:'Floor',enter:'T3',loops:['F1'],cnt:[1,2],exit:'T4'},
+           away:{n:'Walk out',enter:'T5',exit:'T6'}};
+const KN={idle:'Idle at centre',corner:'Corner',floor:'Floor',away:'Away'};
+const dur=it=>it.empty?it.empty:C[it.id].fr/25;
+
+/* ---------- settings (remembered in this browser) ---------- */
+const DEF={energy:45,novelty:70,awayMin:30,awayMax:60,hours:4,
+  w:{C1:3,C2:2,C3:2,C4:2,C6:1,C7:2,C8:1,C9:1,corner:2,floor:1.5,away:1},
+  on:{C1:1,C2:1,C3:1,C4:1,C6:1,C7:1,C8:1,C9:1,corner:1,floor:1,away:1}};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const v=JSON.parse(localStorage.getItem('kimmyflow')||'null');if(v)S={...S,...v,w:{...S.w,...v.w},on:{...S.on,...v.on}}}catch(e){}
+const save=()=>{try{localStorage.setItem('kimmyflow',JSON.stringify(S))}catch(e){}};
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- planner: weighted choice with a recency penalty and a ban on recently used pairs ---------- */
+function mkRng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function Planner(seed){
+  this.r=mkRng(seed);this.step=0;this.seen={};this.pairs=[];this.prevIdle=null;this.prevExc=null;this.idleLeft=null;
+}
+Planner.prototype.gap=function(){const e=S.energy/100,lo=Math.round(lerp(7,1,e)),hi=lo+Math.round(lerp(5,2,e));return lo+Math.floor(this.r()*(hi-lo+1))};
+Planner.prototype.nov=function(key){const tau=lerp(.3,7,S.novelty/100),a=this.seen[key]==null?99:this.step-this.seen[key];return 1-Math.exp(-a/tau)};
+Planner.prototype.pick=function(opts){const t=opts.reduce((s,o)=>s+o[1],0);if(t<=0)return opts.length?opts[0][0]:null;let x=this.r()*t;for(const[k,w]of opts)if((x-=w)<0)return k;return opts[opts.length-1][0]};
+Planner.prototype.mark=function(key){this.seen[key]=this.step;this.step++};
+Planner.prototype.unit=function(force){
+  if(this.idleLeft==null)this.idleLeft=this.gap();
+  const exOn=Object.keys(EXC).filter(k=>S.on[k]&&S.w[k]>0);
+  let ex=force&&EXC[force]?force:null;
+  if(!ex&&!force&&this.idleLeft<=0&&exOn.length){
+    let o=exOn.filter(k=>k!==this.prevExc||exOn.length===1).map(k=>[k,S.w[k]*(.15+this.nov('x'+k))]);
+    ex=this.pick(o);
+  }
+  if(ex){
+    this.prevExc=ex;this.idleLeft=this.gap();this.mark('x'+ex);const X=EXC[ex],out=[{id:X.enter}];
+    if(ex==='away'){const lo=Math.min(S.awayMin,S.awayMax),hi=Math.max(S.awayMin,S.awayMax);out.push({empty:Math.round(lo+this.r()*(hi-lo))})}
+    else{let prev=null;const n=X.cnt[0]+Math.floor(this.r()*(X.cnt[1]-X.cnt[0]+1));
+      for(let i=0;i<n;i++){const o=X.loops.length>1?X.loops.filter(l=>l!==prev):X.loops;prev=o[Math.floor(this.r()*o.length)];out.push({id:prev})}}
+    out.push({id:X.exit});this.prevIdle=null;return out;
+  }
+  this.idleLeft--;
+  let id=force&&C[force]?force:null;
+  if(!id){
+    const recent=new Set(this.pairs.slice(-Math.round(lerp(0,10,S.novelty/100))));
+    let pool=IDLE.filter(k=>S.on[k]&&S.w[k]>0&&k!==this.prevIdle);
+    if(!pool.length)pool=['C1'];
+    const fresh=pool.filter(k=>!recent.has(this.prevIdle+'>'+k));
+    id=this.pick((fresh.length?fresh:pool).map(k=>[k,S.w[k]*(.05+this.nov(k))]));
+  }
+  if(this.prevIdle)this.pairs.push(this.prevIdle+'>'+id);
+  this.prevIdle=id;this.mark(id);return[{id}];
+};
+Planner.prototype.until=function(sec){const out=[];let t=0;while(t<sec){for(const it of this.unit()){out.push(it);t+=dur(it)}}return out};
+
+/* ---------- playout: double-buffered video, every join is an identical frame ---------- */
+const $=id=>document.getElementById(id);
+const A=$('va'),B=$('vb');let cur=A,nxt=B;
+let P=new Planner(Date.now()&0xffffffff),plan=[],hist=[],playing=false,started=false,item=null,itemStart=0,emptyLeft=0,emptyT=null,full={};
+const src=id=>full[C[id].f]||('clips/'+C[id].f+'.mp4');
+function fill(){while(plan.length<14)plan.push(...P.unit())}
+function cutIndex(){let i=1;while(i<plan.length){const p=plan[i-1];const e=p.empty?'H0':C[p.id].e;if(e==='H1')return i;i++}return plan.length}
+function replan(force){const i=cutIndex();plan=plan.slice(0,i);P.idleLeft=null;if(force)plan.push(...P.unit(force));fill();preload();render()}
+function preload(){const it=plan[0];if(!nxt.paused)return;if(it&&it.id){const want=src(it.id);if(nxt.dataset.src!==want){nxt.dataset.src=want;nxt.src=want;nxt.load()}}}
+/* Hand-over without a hold or a skipped frame: the next clip is started LEAD seconds before the current one ends,
+   and becomes visible on its first presented frame. Both clips are at rest on the same pose there, so the
+   overlap is invisible; 'ended' remains as a fallback where frame callbacks are not supported. */
+const LEAD=0.1;
+function endOf(v){if(v._done)return;v._done=true;advance()}
+function watchEnd(v){
+  v.onended=()=>endOf(v);
+  if(!v.requestVideoFrameCallback)return;
+  const cb=(now,md)=>{if(v._done)return;
+    if(playing&&v.duration&&md.mediaTime>=v.duration-LEAD-0.001)endOf(v);else v.requestVideoFrameCallback(cb)};
+  v.requestVideoFrameCallback(cb);
+}
+function advance(){
+  clearTimeout(emptyT);if(!playing)return;
+  item=plan.shift();fill();hist.push({...item,at:Date.now()});if(hist.length>400)hist.shift();
+  itemStart=performance.now();
+  if(item.empty){emptyLeft=item.empty*1000;emptyT=setTimeout(advance,emptyLeft);preload();render();return}  // the walk-out ends on white: just hold it
+  const v=nxt;v._done=false;v._shown=false;watchEnd(v);
+  const show=()=>{if(v._shown)return;v._shown=true;v.classList.add('on');const old=cur;
+    if(old!==v){old.classList.remove('on');old.pause()}cur=v;nxt=old;preload()};
+  if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>show());
+  else v.onplaying=()=>{v.onplaying=null;requestAnimationFrame(show)};
+  v.play().catch(()=>{playing=false;$('play').textContent='Play';
+    if(STAGE){started=false;plan.unshift(item);item=null;$('stageMsg').textContent='Tap to start Kimmy'}else toast('Press Play to start the video')});
+  render();sendState();
+}
+function doPlay(){if(playing)return;playing=true;$('play').textContent='Pause';document.querySelector('.poster').style.display='none';$('stageMsg').textContent='';
+  if(!started){started=true;advance()}
+  else if(item&&item.empty){itemStart=performance.now()-(item.empty*1000-emptyLeft);emptyT=setTimeout(advance,emptyLeft)}
+  else{cur.play();if(nxt.currentTime>0&&!nxt._shown&&nxt._done===false)nxt.play()}
+  sendState()}
+function doPause(){if(!playing)return;playing=false;$('play').textContent='Play';cur.pause();nxt.pause();
+  if(item&&item.empty){clearTimeout(emptyT);emptyLeft=Math.max(0,item.empty*1000-(performance.now()-itemStart))}
+  sendState()}
+$('play').onclick=()=>{if(remoteOn())send({t:'cmd',c:remote.playing?'pause':'play'});else playing?doPause():doPlay()};
+function toggleFull(el){(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen()).catch(()=>toast('Fullscreen was refused here'))}
+$('full').onclick=()=>toggleFull($('stage'));
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key===' '){e.preventDefault();STAGE?(playing?doPause():doPlay()):$('play').click()}
+  if(e.key==='f'||e.key==='F')STAGE?toggleFull(document.documentElement):$('full').click();
+  if(STAGE&&(e.key==='r'||e.key==='R'))setRot(ROTS[(ROTS.indexOf(rot)+1)%ROTS.length])});
+
+/* full-res folder */
+$('folder').onchange=e=>{
+  for(const u of Object.values(full))URL.revokeObjectURL(u);full={};let n=0;
+  for(const f of e.target.files){const m=f.name.match(/^(.+)\.mp4$/i);if(m&&Object.values(C).some(c=>c.f===m[1])){full[m[1]]=URL.createObjectURL(f);n++}}
+  const need=Object.keys(C).length;
+  $('hudRes').textContent=n?`Full-res ${n}/${need}`:'Preview clips';
+  $('resNote').textContent=n?`Full-res clips loaded: ${n} of ${need}. ${n<need?'Missing clips fall back to the previews.':'Ready for the Holobox; press Fullscreen stage.'}`:'No matching clips found in that folder; still playing the previews.';
+  nxt.dataset.src='';preload();
+  if(n&&remoteOn()){send({t:'full',map:full});toast('Sending the full-res clips to the stage window')}
+};
+
+/* ---------- rendering ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const kind=it=>it.empty?'away':C[it.id].k;
+const name=it=>it.empty?`Empty box, ${it.empty} s`:C[it.id].n;
+const fmt=s=>{s=Math.round(s);return s>=60?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:`${s} s`};
+/* what is on air: this window's own playout, or the stage window's when one is connected */
+function snap(){
+  const d=item?dur(item)*1000:0,el=!item?0:item.empty?(playing?performance.now()-itemStart:d-emptyLeft):cur.currentTime*1000;
+  const cut=Date.now()-1800e3;
+  return{item,plan:plan.slice(0,10),hist:hist.filter(x=>x.at>cut).map(x=>({id:x.id,empty:x.empty,at:x.at})),playing,el,d,rot,res:$('hudRes').textContent};
+}
+function view(){if(!remoteOn())return snap();const s={...remote};if(s.playing)s.el=Math.min(s.d,s.el+performance.now()-remoteAt);return s}
+function render(){
+  const s=view(),it0=s.item;
+  let t=it0?Math.max(0,(s.d-s.el)/1000):0;
+  $('run').innerHTML=s.plan.map(it=>{const at=t;t+=dur(it);const m=Math.floor(at/60),sc=Math.round(at%60);
+    return `<li><span class="t">in ${m}:${String(sc).padStart(2,'0')}</span><span class="dot k-${kind(it)}"></span><span>${esc(name(it))} <span class="grp">· ${KN[kind(it)]}</span></span><span class="d">${fmt(dur(it))}</span></li>`}).join('');
+  if(it0){$('nowName').textContent=name(it0);$('nowGrp').textContent=KN[kind(it0)];$('nowDot').className='dot k-'+kind(it0);$('hudNow').textContent=name(it0)}
+  $('hist').innerHTML=s.hist.map(x=>`<span class="k-${kind(x)}" style="flex:${dur(x)}"></span>`).join('')||'<span style="flex:1;background:var(--line)"></span>';
+  if(remoteOn())$('play').textContent=s.playing?'Pause':'Play';
+}
+setInterval(()=>{const s=view();if(!s.item)return;
+  $('nowBar').style.width=Math.min(100,s.el/s.d*100)+'%';$('nowLeft').textContent=fmt(Math.max(0,(s.d-s.el)/1000))},250);
+setInterval(()=>{if(playing||remoteOn())render()},1000);
+$('reroll').onclick=()=>{if(remoteOn())send({t:'cmd',c:'reroll'});else replan();toast('Running order re-rolled from the next centre pose')};
+document.querySelectorAll('[data-force]').forEach(b=>b.onclick=()=>{if(remoteOn())send({t:'cmd',c:'force',arg:b.dataset.force});else replan(b.dataset.force);toast(b.textContent+' is coming up')});
+
+/* ---------- second screen: a stage window plays, this window steers ---------- */
+const ROTS=[0,-90,90,180],RH={'0':'stage','-90':'stage-left','90':'stage-right','180':'stage-flip'};
+const STAGE=/^#stage/.test(location.hash);
+let rot=0;try{rot=+(localStorage.getItem('kimmyflow-rot')||0);if(!ROTS.includes(rot))rot=0}catch(e){}
+if(STAGE){const h=location.hash.slice(1);for(const[r,n]of Object.entries(RH))if(h===n)rot=+r}
+const bc='BroadcastChannel' in window?new BroadcastChannel('kimmyflow'):null;
+const ORIGIN=location.origin==='null'||location.protocol==='file:'?'*':location.origin;
+let stageWin=null,remote=null,remoteAt=0,wasRemote=false;const seenMid=[];
+function remoteOn(){return !STAGE&&remote&&performance.now()-remoteAt<3000}
+function send(m){m.mid=Math.random().toString(36).slice(2);if(bc)bc.postMessage(m);
+  const w=STAGE?window.opener:stageWin;try{if(w&&!w.closed)w.postMessage({kimmyflow:m},ORIGIN)}catch(e){}}
+function onMsg(m){if(!m||!m.t||seenMid.includes(m.mid))return;seenMid.push(m.mid);if(seenMid.length>60)seenMid.shift();
+  if(STAGE){
+    if(m.t==='hello')sendState();
+    else if(m.t==='cmd'){if(m.c==='play')doPlay();else if(m.c==='pause')doPause();else if(m.c==='reroll')replan();else if(m.c==='force')replan(m.arg);sendState()}
+    else if(m.t==='settings'){S=m.S;save();replan();sendState()}
+    else if(m.t==='rot')setRot(m.r);
+    else if(m.t==='full')adoptFull(m.map);
+  }else if(m.t==='state'){const J=JSON.stringify,ch=!remote||remote.playing!==m.playing||J(remote.item)!==J(m.item)||J(remote.plan)!==J(m.plan);remote=m;remoteAt=performance.now();if(ch&&wasRemote)render();
+    if(!wasRemote){wasRemote=true;if(playing)doPause();document.documentElement.classList.add('remote');$('stageNote').textContent='Stage window connected. Everything on this page now steers the stage.';render()}
+    $('coverInfo').textContent=`${m.res}${m.rot?' · picture turned '+rotName(m.rot):''}. This window is now the remote.`;
+    markRot(m.rot)}
+}
+if(bc)bc.onmessage=e=>onMsg(e.data);
+addEventListener('message',e=>{if(e.data&&e.data.kimmyflow&&(ORIGIN==='*'||e.origin===location.origin))onMsg(e.data.kimmyflow)});
+function sendState(){if(STAGE)send({t:'state',...snap()})}
+const rotName=r=>({'-90':'90° left','90':'90° right','180':'180°'})[r]||'upright';
+function markRot(r){document.querySelectorAll('[data-rot]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rot===r)))}
+function stageLink(){return location.href.split('#')[0]+'#'+RH[rot]}
+function setRot(r){rot=r;try{localStorage.setItem('kimmyflow-rot',String(r))}catch(e){}markRot(r);
+  if(STAGE){document.documentElement.dataset.rot=r;document.documentElement.style.setProperty('--rot',r+'deg');try{history.replaceState(null,'','#'+RH[r])}catch(e){}sendState()}
+  else{$('stageUrl').textContent=stageLink();if(remoteOn())send({t:'rot',r})}}
+document.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{setRot(+b.dataset.rot);if(!remoteOn())toast('Stage picture: '+rotName(rot))});
+$('openStage').onclick=async()=>{
+  stageWin=window.open(stageLink(),'kimmy-stage','popup,width=480,height=854');
+  if(!stageWin){toast('The browser blocked the new window: allow pop-ups, or open the address below');return}
+  try{const p=await navigator.permissions.query({name:'window-management'});   // Chrome can put it on the other screen itself
+    if(p.state==='granted'){const sd=await getScreenDetails(),o=sd.screens.find(s=>s!==sd.currentScreen);
+      if(o){stageWin.moveTo(o.availLeft,o.availTop);stageWin.resizeTo(o.availWidth,o.availHeight)}}}catch(e){}
+  setTimeout(()=>send({t:'hello'}),800)};
+setInterval(()=>{if(!STAGE&&wasRemote&&!remoteOn()){wasRemote=false;remote=null;document.documentElement.classList.remove('remote');
+  $('stageNote').textContent='The stage window is gone. Press Play to play here again, or open a new stage window.';render()}},1000);
+/* the stage window loads every clip into memory first, so a slow network can never stall her */
+async function adoptFull(map){for(const[f,u]of Object.entries(map||{}))try{const b=await(await fetch(u)).blob();full[f]=URL.createObjectURL(b)}catch(e){}
+  $('hudRes').textContent='Full-res';nxt.dataset.src='';preload();sendState()}
+async function preloadAll(){
+  const order=[...new Set([...plan.filter(x=>x.id).map(x=>x.id),...Object.keys(C)])];let n=0;
+  for(const id of order){const f=C[id].f;if(full[f]){n++;continue}
+    try{const r=await fetch('clips/'+f+'.mp4');if(r.ok){full[f]=URL.createObjectURL(await r.blob());n++}}catch(e){}
+    if(!playing&&!started)$('stageMsg').textContent=`Loading Kimmy ${n}/${order.length}`;
+    if(n===2&&!started)doPlay()}
+  if(n)$('hudRes').textContent=`Preloaded ${n}/${order.length}`;
+  if(!started)doPlay();
+  if(!playing&&$('stageMsg').textContent.startsWith('Loading'))$('stageMsg').textContent='';
+  nxt.dataset.src='';preload();sendState()}
+
+/* ---------- steering controls ---------- */
+function bindSl(id,fmtv,after){const i=$(id),o=$('o'+id[0].toUpperCase()+id.slice(1));i.value=S[id];o.textContent=fmtv(S[id]);
+  i.oninput=()=>{S[id]=+i.value;o.textContent=fmtv(S[id]);save();after&&after()}}
+let simT;const later=()=>{clearTimeout(simT);simT=setTimeout(()=>{replan();sim();if(remoteOn())send({t:'settings',S})},350)};
+bindSl('energy',v=>v<34?'Calm':v<67?'Medium':'Busy',later);
+bindSl('novelty',v=>v<34?'Low':v<67?'Medium':'High',later);
+bindSl('awayMin',v=>v+' s',later);bindSl('awayMax',v=>v+' s',later);
+bindSl('hours',v=>v+(v>1?' hours':' hour'),()=>{});
+function clipRows(){
+  const rows=[...IDLE.map(k=>[k,C[k].n]),...Object.entries(EXC).map(([k,x])=>[k,x.n+' (excursion)'])];
+  $('clipList').innerHTML=rows.map(([k,n])=>`<label class="clip"><input type="checkbox" data-on="${k}" ${S.on[k]?'checked':''} aria-label="Use ${esc(n)}"><span>${esc(n)}</span><input type="range" min="0" max="5" step="0.5" value="${S.w[k]}" data-w="${k}" aria-label="Weight of ${esc(n)}"><output>${S.w[k]}</output></label>`).join('');
+  $('clipList').querySelectorAll('[data-on]').forEach(c=>c.onchange=()=>{S.on[c.dataset.on]=c.checked?1:0;
+    if(!IDLE.some(k=>S.on[k])){S.on.C1=1;clipRows();toast('At least one idle moment stays on')}save();later()});
+  $('clipList').querySelectorAll('[data-w]').forEach(r=>r.oninput=()=>{S.w[r.dataset.w]=+r.value;r.nextElementSibling.textContent=r.value;save();later()});
+}
+clipRows();
+$('reset').onclick=()=>{S=JSON.parse(JSON.stringify(DEF));save();['energy','novelty','awayMin','awayMax','hours'].forEach(id=>{$(id).value=S[id];$(id).oninput()});clipRows();later();toast('Steering reset')};
+
+/* ---------- pattern check: simulate an hour with the current settings ---------- */
+function sim(){
+  const p=new Planner((Math.random()*2**32)>>>0),seq=p.until(3600);
+  const ids=seq.filter(x=>x.id&&C[x.id].k==='idle').map(x=>x.id);
+  const exc=seq.filter(x=>x.id&&['T1','T3','T5'].includes(x.id)).length;
+  const tot=seq.reduce((s,x)=>s+dur(x),0),awayS=seq.filter(x=>kind(x)==='away').reduce((s,x)=>s+dur(x),0);
+  let back=0;for(let i=1;i<ids.length;i++)if(ids[i]===ids[i-1])back++;
+  const tri={};for(let i=2;i<ids.length;i++){const k=ids.slice(i-2,i+1).join('>');tri[k]=(tri[k]||0)+1}
+  const top=Object.entries(tri).sort((a,b)=>b[1]-a[1])[0];
+  let gapSum=0,gaps=0,last={};ids.forEach((k,i)=>{if(last[k]!=null){gapSum+=i-last[k];gaps++}last[k]=i});
+  $('stats').innerHTML=[[seq.length,'clips in the hour'],[exc,'times she leaves the centre'],[Math.round(awayS/tot*100)+'%','of the hour the box is empty'],[(gapSum/gaps).toFixed(1),'idle clips before one returns, on average']]
+    .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  const nm=k=>C[k].n.toLowerCase();
+  $('patNote').textContent=top&&top[1]>1?`Most repeated run of three idle moments: ${top[0].split('>').map(nm).join(' → ')}, ${top[1]} times this hour. With ${IDLE.filter(k=>S.on[k]).length} idle moments some patterns will always come back; raise Variety to spread them.`:'No run of three idle moments repeats in this hour.';
+}
+$('resim').onclick=sim;
+
+/* ---------- export ---------- */
+function m3u(){
+  const p=new Planner((Math.random()*2**32)>>>0),seq=p.until(S.hours*3600),L=['#EXTM3U'];
+  for(const it of seq){if(it.empty){const e=[30,45,60].reduce((a,b)=>Math.abs(b-it.empty)<Math.abs(a-it.empty)?b:a);L.push(`#EXTINF:${e},Empty box`,`clips/E1_empty_${e}s.mp4`)}
+    else L.push(`#EXTINF:${Math.round(dur(it))},${C[it.id].n}`,`clips/${C[it.id].f}.mp4`)}
+  const t=L.join('\n')+'\n';$('m3u').value=t;return t;
+}
+let dl=null;
+$('dlM3u').onclick=async()=>{const t=m3u();if(!dl){toast('Downloads are not available here: use Copy playlist');return}
+  try{await dl.save({filename:`kimmy-flow-${S.hours}h.m3u`,data:t});toast('Playlist saved')}catch(e){toast('Download was not saved')}};
+$('cpM3u').onclick=async()=>{const t=m3u();try{await navigator.clipboard.writeText(t);toast('Playlist copied')}catch(e){document.querySelector('details').open=true;toast('Copy refused: select the text below')}};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ---------- start ---------- */
+plan=[{id:'C1'}];P.mark('C1');P.prevIdle='C1';fill();preload();
+if(STAGE){document.documentElement.classList.add('stagemode');setRot(rot);
+  addEventListener('click',()=>{if(!started||!playing)doPlay();if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})});
+  setInterval(sendState,500);preloadAll()}
+else{setRot(rot);render();sim();m3u();send({t:'hello'})}
+if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d;if(!d)$('dlM3u').style.display='none'}).catch(()=>{$('dlM3u').style.display='none'});
+else $('dlM3u').style.display='none';
+}
+</script>
+</body>
+</html>
