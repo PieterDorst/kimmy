@@ -24,6 +24,7 @@ A separate, static player for the Holoconnects Holobox test (set 1: Kimmy minds 
 - `/holobox/` is the control desk: running order, steering, pattern check and playlist export. **Open stage window** puts Kimmy alone in a second window (drag it to the second screen, double-click for fullscreen); the desk then becomes its remote.
 - `/holobox/#stage-left` opens the stage directly, with no remote. It starts on its own, muted, with the picture turned 90° counter-clockwise. Also available: `#stage` (upright), `#stage-right`, `#stage-flip`. In the stage window, R cycles the rotation and F toggles fullscreen.
 - The stage loads all clips into memory first (about 60 MB), so the network can't stall playback.
+- **Remote from another device:** the desk's *Holobox remote* box shows an address like `/holobox/#stage-left-k7f3qa`. Open that on the Holobox; the desk (laptop or phone, any network) then pairs with it through the six-letter code and steers it. Pairing uses a WebRTC data channel, found through the free public PeerJS broker (`peerjs.min.js` 1.5.4 is vendored). The same browser keeps the same code; *New pairing code* makes a fresh one. In the stage, D goes back to the desk.
 
 
 ```bash

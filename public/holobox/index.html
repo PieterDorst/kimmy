@@ -25,6 +25,12 @@ h1,h2,.clock{font-family:Outfit,Inter,sans-serif}
 .stagewrap{position:sticky;top:20px}
 #stage{position:relative;height:min(calc(100vh - 40px),900px);aspect-ratio:9/16;background:#fff;border-radius:14px;overflow:hidden;
   box-shadow:0 1px 0 var(--line),0 18px 40px -20px rgba(20,10,60,.35)}
+#stage{container-type:size}
+.screen{position:absolute;inset:0}
+/* the desk preview shows the screen as it is turned: a landscape screen with Kimmy turned inside */
+html:not(.stagemode) #stage.land{aspect-ratio:16/9;height:auto;width:min(620px,46vw)}
+html:not(.stagemode) #stage.land .screen{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(var(--prot))}
+html:not(.stagemode) #stage.flip .screen{transform:rotate(180deg)}
 #stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;opacity:0}
 #stage video.on{opacity:1}
 #stage .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -106,11 +112,13 @@ html.stagemode #stageMsg{display:block}
 <div class="app">
   <div class="stagewrap">
     <div id="stage" aria-label="Holobox stage">
+      <div class="screen">
       <img class="poster" src="poster.jpg" alt="Kimmy standing, looking at her phone">
       <video id="va" muted playsinline preload="auto"></video>
       <video id="vb" muted playsinline preload="auto"></video>
+      </div>
       <div class="hud"><span class="pill" id="hudRes">Full-res</span><span class="pill" id="hudNow">Ready</span></div>
-      <div class="cover"><b>Kimmy is on the stage window</b><span id="coverInfo">This window is now the remote.</span></div>
+      <div class="cover"><b>Kimmy is playing on the stage</b><span id="coverInfo">This window is now the remote.</span></div>
       <div id="stageMsg"></div>
     </div>
   </div>
@@ -137,7 +145,9 @@ html.stagemode #stageMsg{display:block}
         </div>
       </div>
       <p class="note" id="stageNote">Opens Kimmy alone in a new window. Drag it to the second screen and double-click it (or press F) for fullscreen. This window then becomes the remote: rundown, steering and the buttons below drive the stage. The stage keeps playing if you close this window.</p>
-      <p class="note">To open the stage directly, for example in the Holobox browser, use this address:<code class="url" id="stageUrl"></code></p>
+      <h2 style="margin-top:16px">Holobox remote</h2>
+      <p class="note" style="margin-top:0">Open this address in the Holobox browser. Kimmy starts there on her own, and this page (on your laptop or phone, any network) becomes her remote. The code at the end pairs the two; keep this page open on the same browser to keep the same code.<code class="url" id="stageUrl"></code></p>
+      <div class="btns" style="margin-top:8px;align-items:center"><button id="copyUrl">Copy address</button><button id="newRoom">New pairing code</button><span class="note" style="margin:0" id="peerNote">Holobox: not connected</span></div>
     </div>
 
     <div class="card">
@@ -312,6 +322,7 @@ $('full').onclick=()=>toggleFull($('stage'));
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if(e.key===' '){e.preventDefault();STAGE?(playing?doPause():doPlay()):$('play').click()}
   if(e.key==='f'||e.key==='F')STAGE?toggleFull(document.documentElement):$('full').click();
+  if(STAGE&&(e.key==='d'||e.key==='D'))location.hash='';
   if(STAGE&&(e.key==='r'||e.key==='R'))setRot(ROTS[(ROTS.indexOf(rot)+1)%ROTS.length])});
 
 /* full-res folder */
@@ -355,13 +366,19 @@ document.querySelectorAll('[data-force]').forEach(b=>b.onclick=()=>{if(remoteOn(
 /* ---------- second screen: a stage window plays, this window steers ---------- */
 const ROTS=[0,-90,90,180],RH={'0':'stage','-90':'stage-left','90':'stage-right','180':'stage-flip'};
 const STAGE=/^#stage/.test(location.hash);
+addEventListener('hashchange',()=>location.reload());   // editing the address between #stage and the desk swaps the page
 let rot=0;try{rot=+(localStorage.getItem('kimmyflow-rot')||0);if(!ROTS.includes(rot))rot=0}catch(e){}
-if(STAGE){const h=location.hash.slice(1);for(const[r,n]of Object.entries(RH))if(h===n)rot=+r}
+const RC='abcdefghjkmnpqrstuvwxyz23456789',newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>RC[b%RC.length]).join('');
+let room='';
+if(STAGE){const m=location.hash.slice(1).match(/^(stage(?:-left|-right|-flip)?)(?:-([a-z0-9]{4,12}))?$/)||[];
+  for(const[r,n]of Object.entries(RH))if(m[1]===n)rot=+r;room=m[2]||''}
+else{try{room=localStorage.getItem('kimmyflow-room')||''}catch(e){}if(!room){room=newCode();try{localStorage.setItem('kimmyflow-room',room)}catch(e){}}}
 const bc='BroadcastChannel' in window?new BroadcastChannel('kimmyflow'):null;
 const ORIGIN=location.origin==='null'||location.protocol==='file:'?'*':location.origin;
 let stageWin=null,remote=null,remoteAt=0,wasRemote=false;const seenMid=[];
 function remoteOn(){return !STAGE&&remote&&performance.now()-remoteAt<3000}
 function send(m){m.mid=Math.random().toString(36).slice(2);if(bc)bc.postMessage(m);
+  if(m.t!=='full')for(const c of conns)if(c.open)try{c.send(m)}catch(e){}
   const w=STAGE?window.opener:stageWin;try{if(w&&!w.closed)w.postMessage({kimmyflow:m},ORIGIN)}catch(e){}}
 function onMsg(m){if(!m||!m.t||seenMid.includes(m.mid))return;seenMid.push(m.mid);if(seenMid.length>60)seenMid.shift();
   if(STAGE){
@@ -371,7 +388,7 @@ function onMsg(m){if(!m||!m.t||seenMid.includes(m.mid))return;seenMid.push(m.mid
     else if(m.t==='rot')setRot(m.r);
     else if(m.t==='full')adoptFull(m.map);
   }else if(m.t==='state'){const J=JSON.stringify,ch=!remote||remote.playing!==m.playing||J(remote.item)!==J(m.item)||J(remote.plan)!==J(m.plan);remote=m;remoteAt=performance.now();if(ch&&wasRemote)render();
-    if(!wasRemote){wasRemote=true;if(playing)doPause();document.documentElement.classList.add('remote');$('stageNote').textContent='Stage window connected. Everything on this page now steers the stage.';render()}
+    if(!wasRemote){wasRemote=true;if(playing)doPause();document.documentElement.classList.add('remote');$('stageNote').textContent='Stage connected. Everything on this page now steers Kimmy.';render()}
     $('coverInfo').textContent=`${m.res}${m.rot?' · picture turned '+rotName(m.rot):''}. This window is now the remote.`;
     markRot(m.rot)}
 }
@@ -379,24 +396,48 @@ if(bc)bc.onmessage=e=>onMsg(e.data);
 addEventListener('message',e=>{if(e.data&&e.data.kimmyflow&&(ORIGIN==='*'||e.origin===location.origin))onMsg(e.data.kimmyflow)});
 function sendState(){if(STAGE)send({t:'state',...snap()})}
 const rotName=r=>({'-90':'90° left','90':'90° right','180':'180°'})[r]||'upright';
-function markRot(r){document.querySelectorAll('[data-rot]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rot===r)))}
-function stageLink(){return location.href.split('#')[0]+'#'+RH[rot]}
+function markRot(r){document.querySelectorAll('[data-rot]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rot===r)));
+  if(!STAGE){const st=$('stage');st.classList.toggle('land',Math.abs(r)===90);st.classList.toggle('flip',r===180);st.style.setProperty('--prot',r+'deg')}}
+/* a stage pop-up takes the shape of the turned screen: landscape at 90°, portrait upright */
+function fitWindow(){if(!window.opener||document.fullscreenElement)return;const land=Math.abs(rot)===90;
+  if(land===(innerWidth>innerHeight))return;
+  try{resizeTo(Math.min(outerHeight,screen.availWidth),Math.min(outerWidth,screen.availHeight))}catch(e){}}
+function stageLink(){return location.href.split('#')[0]+'#'+RH[rot]+(room?'-'+room:'')}
 function setRot(r){rot=r;try{localStorage.setItem('kimmyflow-rot',String(r))}catch(e){}markRot(r);
-  if(STAGE){document.documentElement.dataset.rot=r;document.documentElement.style.setProperty('--rot',r+'deg');try{history.replaceState(null,'','#'+RH[r])}catch(e){}sendState()}
+  if(STAGE){document.documentElement.dataset.rot=r;document.documentElement.style.setProperty('--rot',r+'deg');try{history.replaceState(null,'','#'+RH[r]+(room?'-'+room:''))}catch(e){}fitWindow();sendState()}
   else{$('stageUrl').textContent=stageLink();if(remoteOn())send({t:'rot',r})}}
 document.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{setRot(+b.dataset.rot);if(!remoteOn())toast('Stage picture: '+rotName(rot))});
 $('openStage').onclick=async()=>{
-  stageWin=window.open(stageLink(),'kimmy-stage','popup,width=480,height=854');
+  stageWin=window.open(stageLink(),'kimmy-stage',Math.abs(rot)===90?'popup,width=854,height=480':'popup,width=480,height=854');
   if(!stageWin){toast('The browser blocked the new window: allow pop-ups, or open the address below');return}
   try{const p=await navigator.permissions.query({name:'window-management'});   // Chrome can put it on the other screen itself
     if(p.state==='granted'){const sd=await getScreenDetails(),o=sd.screens.find(s=>s!==sd.currentScreen);
       if(o){stageWin.moveTo(o.availLeft,o.availTop);stageWin.resizeTo(o.availWidth,o.availHeight)}}}catch(e){}
   setTimeout(()=>send({t:'hello'}),800)};
 setInterval(()=>{if(!STAGE&&wasRemote&&!remoteOn()){wasRemote=false;remote=null;document.documentElement.classList.remove('remote');
-  $('stageNote').textContent='The stage window is gone. Press Play to play here again, or open a new stage window.';render()}},1000);
+  $('stageNote').textContent='The stage is gone. Press Play to play here again, or reopen the stage.';render()}},1000);
 /* the stage window loads every clip into memory first, so a slow network can never stall her */
-async function adoptFull(map){for(const[f,u]of Object.entries(map||{}))try{const b=await(await fetch(u)).blob();full[f]=URL.createObjectURL(b)}catch(e){}
-  $('hudRes').textContent='Full-res';nxt.dataset.src='';preload();sendState()}
+/* pairing across devices: a WebRTC data channel, found through the public PeerJS broker by the pairing code */
+const conns=new Set();let peer=null,peerLib=null,peerOk=false;
+function loadPeer(){return peerLib||(peerLib=new Promise((ok,no)=>{if(window.Peer)return ok();const sc=document.createElement('script');sc.src='peerjs.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)}))}
+function wire(c){conns.add(c);c.on('data',d=>onMsg(d));c.on('open',()=>{if(!STAGE)send({t:'hello'});peerStatus()});
+  const gone=()=>{conns.delete(c);peerStatus()};c.on('close',gone);c.on('error',gone)}
+function peerStatus(){if(STAGE)return;const on=[...conns].some(c=>c.open);$('peerNote').textContent=on?'Holobox: connected':peerOk?'Holobox: waiting for the stage page…':'Holobox: connecting…'}
+async function startPeer(){if(!room)return;try{await loadPeer()}catch(e){if(!STAGE)$('peerNote').textContent='Holobox pairing unavailable (no internet?)';return}
+  if(peer){try{peer.destroy()}catch(e){}conns.clear()}
+  const id='kimmyflow-'+room;
+  if(STAGE){peer=new Peer(id,window.KIMMY_PEER||{});peer.on('connection',wire);
+    peer.on('disconnected',()=>setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000));
+    peer.on('error',e=>{if(e.type==='unavailable-id'||e.type==='network'||e.type==='server-error')setTimeout(startPeer,5000)})}
+  else{peer=new Peer(window.KIMMY_PEER||{});peer.on('open',()=>{peerOk=true;peerStatus();dial()});
+    peer.on('disconnected',()=>setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000));
+    peer.on('error',e=>{if(e.type!=='peer-unavailable')peerOk=false;peerStatus()})}
+  peerStatus()}
+function dial(){if(STAGE||!peer||peer.destroyed||!peer.open)return;if([...conns].some(c=>c.open))return;
+  for(const c of conns)try{c.close()}catch(e){}conns.clear();wire(peer.connect('kimmyflow-'+room,{reliable:true}))}
+if(!STAGE)setInterval(dial,6000);
+async function adoptFull(map){let k=0;for(const[f,u]of Object.entries(map||{}))try{const b=await(await fetch(u)).blob();full[f]=URL.createObjectURL(b);k++}catch(e){}
+  if(!k)return;$('hudRes').textContent='Full-res';nxt.dataset.src='';preload();sendState()}
 async function preloadAll(){
   const order=[...new Set([...plan.filter(x=>x.id).map(x=>x.id),...Object.keys(C)])];let n=0;
   for(const id of order){const f=C[id].f;if(full[f]){n++;continue}
@@ -460,8 +501,10 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 plan=[{id:'C1'}];P.mark('C1');P.prevIdle='C1';fill();preload();
 if(STAGE){document.documentElement.classList.add('stagemode');setRot(rot);
   addEventListener('click',()=>{if(!started||!playing)doPlay();if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})});
-  setInterval(sendState,500);preloadAll()}
-else{setRot(rot);render();sim();m3u();send({t:'hello'})}
+  setInterval(sendState,500);preloadAll();startPeer()}
+else{setRot(rot);render();sim();m3u();send({t:'hello'});startPeer();
+  $('copyUrl').onclick=async()=>{try{await navigator.clipboard.writeText(stageLink());toast('Address copied')}catch(e){toast('Copy refused: select the address')}};
+  $('newRoom').onclick=()=>{room=newCode();try{localStorage.setItem('kimmyflow-room',room)}catch(e){}setRot(rot);startPeer();toast('New code: open the new address on the Holobox')}}
 if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d;if(!d)$('dlM3u').style.display='none'}).catch(()=>{$('dlM3u').style.display='none'});
 else $('dlM3u').style.display='none';
 }
